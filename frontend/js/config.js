@@ -3,7 +3,7 @@
 // When hosting the frontend on GitHub Pages, paste your live Render service URL below
 // (without a trailing slash).
 (function () {
-  const RENDER_BACKEND_URL = "";
+  const RENDER_BACKEND_URL = "https://ai-virtual-lab-60se.onrender.com";
 
   const host = window.location.hostname;
   const isLocal = host === "localhost" || host === "127.0.0.1" || host === "";
