@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: ai-virtual-lab-platform
+    runtime: docker
+    plan: free
+    region: singapore
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
