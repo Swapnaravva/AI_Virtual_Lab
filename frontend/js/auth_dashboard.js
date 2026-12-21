@@ -146,7 +146,7 @@
     setAuthError("");
     btn.disabled = true;
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await fetch(apiUrl("/api/auth/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier, password }),
@@ -184,7 +184,7 @@
     setAuthError("");
     btn.disabled = true;
     try {
-      const res = await fetch("/api/auth/register", {
+      const res = await fetch(apiUrl("/api/auth/register"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -211,7 +211,7 @@
   async function logout() {
     try {
       if (authToken) {
-        await fetch("/api/auth/logout", {
+        await fetch(apiUrl("/api/auth/logout"), {
           method: "POST",
           headers: authHeaders(),
         });
@@ -233,7 +233,7 @@
       return;
     }
     try {
-      const res = await fetch("/api/auth/me", { headers: authHeaders() });
+      const res = await fetch(apiUrl("/api/auth/me"), { headers: authHeaders() });
       if (!res.ok) {
         authToken = null;
         currentStudent = null;
@@ -251,7 +251,7 @@
     setSyncBadge("● Saving...", "saving");
     const exec = async () => {
       try {
-        const res = await fetch("/api/progress/save", {
+        const res = await fetch(apiUrl("/api/progress/save"), {
           method: "POST",
           headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify(payload),
@@ -271,7 +271,7 @@
     if (!currentStudent || !authToken || !labSlug || !expId) return null;
     try {
       const q = new URLSearchParams({ lab_slug: labSlug, experiment_id: expId });
-      const res = await fetch(`/api/progress/experiment?${q.toString()}`, {
+      const res = await fetch(apiUrl(`/api/progress/experiment?${q.toString()}`), {
         headers: authHeaders(),
       });
       if (!res.ok) return null;
@@ -343,7 +343,7 @@
     content.classList.remove("hidden");
 
     try {
-      const res = await fetch("/api/dashboard", { headers: authHeaders() });
+      const res = await fetch(apiUrl("/api/dashboard"), { headers: authHeaders() });
       if (res.status === 401) {
         await logout();
         return;

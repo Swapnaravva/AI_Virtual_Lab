@@ -88,13 +88,13 @@ function saveCurrentProgress(overrideStatus = null, immediate = false) {
 
 function getLabTheme(lab, codeCfg) {
   const t = `${lab.title} ${lab.discipline} ${lab.slug}`.toLowerCase();
-  if (/(chem|phys|titrat|optic|lens|material)/.test(t)) return { key: "chem", icon: "/static/assets/chem.png", label: "Science" };
-  if (/(dbms|sql|database|data warehouse|big data|analytics)/.test(t)) return { key: "dbms", icon: "/static/assets/dbms.png", label: "Data / SQL" };
-  if (/(ai|ml|machine|deep|neural|crypto|security|stat|r programming|prompt|nlp)/.test(t)) return { key: "aiml", icon: "/static/assets/aiml.png", label: "AI / Analytics" };
-  if (/(network|comm|signal|antenna|rf|analog comm|digital comm|image processing)/.test(t)) return { key: "comms", icon: "/static/assets/comms.png", label: "Comms / DSP" };
-  if (/(circuit|electric|electronic|edc|vlsi|micro|workshop|power|machine|control|logic|switching|ic|linear)/.test(t)) return { key: "circuits", icon: "/static/assets/circuits.png", label: "Hardware" };
-  if (codeCfg) return { key: "code", icon: "/static/assets/code.png", label: codeCfg.label };
-  return { key: "code", icon: "/static/assets/code.png", label: "Computing" };
+  if (/(chem|phys|titrat|optic|lens|material)/.test(t)) return { key: "chem", icon: "assets/chem.png", label: "Science" };
+  if (/(dbms|sql|database|data warehouse|big data|analytics)/.test(t)) return { key: "dbms", icon: "assets/dbms.png", label: "Data / SQL" };
+  if (/(ai|ml|machine|deep|neural|crypto|security|stat|r programming|prompt|nlp)/.test(t)) return { key: "aiml", icon: "assets/aiml.png", label: "AI / Analytics" };
+  if (/(network|comm|signal|antenna|rf|analog comm|digital comm|image processing)/.test(t)) return { key: "comms", icon: "assets/comms.png", label: "Comms / DSP" };
+  if (/(circuit|electric|electronic|edc|vlsi|micro|workshop|power|machine|control|logic|switching|ic|linear)/.test(t)) return { key: "circuits", icon: "assets/circuits.png", label: "Hardware" };
+  if (codeCfg) return { key: "code", icon: "assets/code.png", label: codeCfg.label };
+  return { key: "code", icon: "assets/code.png", label: "Computing" };
 }
 
 async function initWorkbench() {
@@ -102,7 +102,7 @@ async function initWorkbench() {
     await window.simuAuth.init();
   }
 
-  const res = await fetch("/api/labs");
+  const res = await fetch(apiUrl("/api/labs"));
   allLabs = await res.json();
 
   const totalExps = allLabs.reduce((acc, l) => acc + (l.experiments || []).length, 0);
@@ -480,7 +480,7 @@ async function runCode() {
   runBtn.disabled = true;
   outBox.textContent = "Running...";
   try {
-    const res = await fetch("/api/code/run", {
+    const res = await fetch(apiUrl("/api/code/run"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ language: activeCodeCfg.language, code }),
@@ -603,7 +603,7 @@ function renderStep() {
 }
 
 async function runSimulation(shouldSave = true) {
-  const response = await fetch("/api/simulate", {
+  const response = await fetch(apiUrl("/api/simulate"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -672,7 +672,7 @@ async function loadChatHistory(labSlug) {
   const box = document.getElementById("chatMessages");
   box.innerHTML = "";
   try {
-    const res = await fetch(`/api/tutor/history/${labSlug}`, {
+    const res = await fetch(apiUrl(`/api/tutor/history/${labSlug}`), {
       headers: getAuthHeaders(),
     });
     const history = await res.json();
@@ -702,7 +702,7 @@ document.getElementById("chatForm").addEventListener("submit", async (e) => {
   sendBtn.disabled = true;
 
   try {
-    const res = await fetch("/api/tutor/chat", {
+    const res = await fetch(apiUrl("/api/tutor/chat"), {
       method: "POST",
       headers: getAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
