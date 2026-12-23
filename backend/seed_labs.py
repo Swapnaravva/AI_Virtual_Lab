@@ -1113,6 +1113,30 @@ def get_jntuk_r23_catalog():
                 _exp("iot-15", "15. Alexa-Enabled Home Automation", "hybrid", "Integrate voice intents with smart-relay MQTT/cloud."),
             ],
         },
+
+        # =====================================================================
+        # IV YEAR — EEE (IV-I)
+        # =====================================================================
+        {
+            "slug": "power-systems-sim-lab",
+            "title": "Power Systems Simulation Lab",
+            "discipline": "Electrical", "year": 4, "semester": "IV-I", "branches": ["EEE"],
+            "category": "Lab", "lab_mode": "Coding Lab",
+            "theory": "JNTUK R23 IV-I EEE (L-T-P-C: 0-0-4-2): Y-Bus & Z-Bus modeling, load flow analysis, symmetrical/unsymmetrical faults, economic load dispatch, transient stability, and load frequency control.",
+            "experiments": [
+                _exp("pss-1", "1. Formation of Y-Bus by Direct-Inspection Method", "rlc", "Assemble bus admittance matrix directly from line/shunt admittances."),
+                _exp("pss-2", "2. Load Flow Solution Using Gauss-Seidel Method", "gradient_descent", "Iteratively update bus voltages until convergence tolerance is met."),
+                _exp("pss-3", "3. Load Flow Solution Using Newton-Raphson Method", "gradient_descent", "Solve polar power mismatch equations via Jacobian matrix updates."),
+                _exp("pss-4", "4. Load Flow Solution Using Decoupled Method", "gradient_descent", "Exploit weak P-V and Q-δ coupling to simplify Jacobian updates."),
+                _exp("pss-5", "5. Load Flow Solution Using Fast Decoupled Method", "gradient_descent", "Use constant B' and B'' matrices for rapid load flow convergence."),
+                _exp("pss-6", "6. Formation of Z-Bus by Z-Bus Building Algorithm", "rlc", "Build bus impedance matrix step-by-step for Type 1–4 branch additions."),
+                _exp("pss-7", "7. Symmetrical Fault Analysis using Z-Bus", "rlc", "Compute 3-phase fault currents and post-fault bus voltages."),
+                _exp("pss-8", "8. Unsymmetrical Fault Analysis using Z-Bus", "rlc", "Analyze LG, LL, and LLG faults via symmetrical sequence networks."),
+                _exp("pss-9", "9. Economic Load Dispatch with & without Transmission Losses", "gradient_descent", "Allocate generator outputs for minimum fuel cost using λ-iteration and B-coefficients."),
+                _exp("pss-10", "10. Transient Stability Analysis Using Point-by-Point Method", "gradient_descent", "Integrate the swing equation to plot rotor angle δ(t) after a fault."),
+                _exp("pss-11", "11. Load Frequency Control (Single Area & Two Area, with/without Controllers)", "gradient_descent", "Compare steady-state frequency deviation with and without integral/PID control."),
+            ],
+        },
     ]
 
 

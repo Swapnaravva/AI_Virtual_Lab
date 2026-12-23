@@ -30,6 +30,7 @@ const CODING_LAB_CONFIG = {
   "ml-lab-ece": { language: "python", label: "Python" },
   "dsip-lab": { language: "python", label: "Python" },
   "basic-electrical-sim-lab": { language: "python", label: "Python" },
+  "power-systems-sim-lab": { language: "python", label: "Python" },
 };
 
 function getCodingLabConfig(labSlug) {
