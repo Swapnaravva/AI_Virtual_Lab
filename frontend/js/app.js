@@ -8,7 +8,7 @@ let activeLab = null;
 let activeExp = null;
 let activeCodeCfg = null;
 let activeCodeLang = "python";
-let userEditedCode = false;
+let userEditedByExp = {};
 let currentInputs = {};
 let currentStep = 1;
 let lastPlotData = null;
@@ -350,11 +350,11 @@ async function initWorkbench() {
       updateCodeLangUi(nextLang);
       const editor = document.getElementById("codeEditor");
       const outBox = document.getElementById("codeOutput");
-      if (!editor.value.trim() || !userEditedCode) {
-        editor.value =
-          activeCodeCfg && activeCodeCfg.language === nextLang
-            ? activeCodeCfg.starter
-            : (BLANK_TEMPLATES[nextLang] || "");
+      const expKey = activeExp?.id || activeLab?.slug || "default";
+      if (!editor.value.trim() || !userEditedByExp[expKey]) {
+        editor.value = activeLab
+          ? getExperimentStarterCode(activeLab, activeExp, nextLang)
+          : (BLANK_TEMPLATES[nextLang] || "");
       }
       outBox.classList.remove("error");
       outBox.textContent = `Switched to ${LANG_LABELS[nextLang] || nextLang}. Write your custom code and click "Run Code".`;
@@ -364,15 +364,17 @@ async function initWorkbench() {
 
   // Track custom edits & auto-save code editor changes (debounced)
   document.getElementById("codeEditor").addEventListener("input", () => {
-    userEditedCode = true;
+    const expKey = activeExp?.id || activeLab?.slug || "default";
+    userEditedByExp[expKey] = true;
     saveCurrentProgress(null, false);
   });
 
   // + Blank custom code button
   document.getElementById("blankCodeBtn")?.addEventListener("click", () => {
     const editor = document.getElementById("codeEditor");
+    const expKey = activeExp?.id || activeLab?.slug || "default";
     editor.value = BLANK_TEMPLATES[activeCodeLang] || "";
-    userEditedCode = true;
+    userEditedByExp[expKey] = true;
     editor.focus();
     const outBox = document.getElementById("codeOutput");
     outBox.classList.remove("error");
@@ -384,15 +386,17 @@ async function initWorkbench() {
   // Code toolbar buttons
   document.getElementById("runCodeBtn").addEventListener("click", runCode);
   document.getElementById("resetCodeBtn").addEventListener("click", () => {
-    if (activeCodeCfg) {
+    if (activeCodeCfg && activeLab) {
+      const expKey = activeExp?.id || activeLab.slug;
       updateCodeLangUi(activeCodeCfg.language);
-      document.getElementById("codeEditor").value = activeCodeCfg.starter;
-      userEditedCode = false;
-      document.getElementById("codeOutput").textContent = 'Starter template loaded. Edit freely and click "Run Code".';
+      const starter = getExperimentStarterCode(activeLab, activeExp, activeCodeCfg.language);
+      document.getElementById("codeEditor").value = starter;
+      delete userEditedByExp[expKey];
+      document.getElementById("codeOutput").textContent = `Loaded starter code for "${activeExp?.title || activeLab.title}". Edit freely and click "Run Code".`;
       document.getElementById("codeOutput").classList.remove("error");
       document.getElementById("sqlTableWrap").classList.add("hidden");
       if (activeCodeCfg.language === "html") {
-        renderHtmlPreview(activeCodeCfg.starter);
+        renderHtmlPreview(starter);
       }
       saveCurrentProgress(null, false);
     }
@@ -538,7 +542,7 @@ function setCenterView(mode) {
 function loadLab(lab) {
   activeLab = lab;
   activeCodeCfg = getCodingLabConfig(lab.slug);
-  userEditedCode = false;
+  userEditedByExp = {};
 
   const meta = document.getElementById("labMeta");
   const modeClass = lab.lab_mode === "Hybrid Sim" ? "hybrid" : (lab.lab_mode === "AI Practice" ? "ai" : "");
@@ -590,13 +594,6 @@ function loadLab(lab) {
   if (activeCodeCfg) {
     toggleBar.classList.remove("hidden");
     updateCodeLangUi(activeCodeCfg.language);
-    document.getElementById("codeEditor").value = activeCodeCfg.starter;
-    const outBox = document.getElementById("codeOutput");
-    outBox.textContent = `Ready! Edit this ${activeCodeCfg.label} code, click "+ Blank" to write from scratch, or switch languages above.`;
-    outBox.classList.remove("error");
-    if (activeCodeCfg.language === "html") {
-      renderHtmlPreview(activeCodeCfg.starter);
-    }
     setCenterView("code");
   } else {
     toggleBar.classList.add("hidden");
@@ -700,17 +697,87 @@ async function runCode() {
   }
 }
 
+async function sendTutorMessage(message) {
+  const sendBtn = document.getElementById("chatSendBtn");
+  const badge = document.getElementById("tutorModeBadge");
+  const text = (message || "").trim();
+  if (!text || !activeLab) return;
+
+  // Ensure a valid state payload even if simulation response hasn't finished yet
+  const statePayload = lastUniversalState || {
+    discipline: activeLab.discipline || "Engineering",
+    experiment: activeExp ? `${activeLab.title} — ${activeExp.title}` : activeLab.title,
+    current_step: currentStep || 1,
+    step_goal: "Free Exploration",
+    inputs: currentInputs || {},
+    outputs: {},
+    anomalies: [],
+    step_completed: false,
+    plot_data: {},
+  };
+
+  appendChatMessage("user", text);
+  if (sendBtn) sendBtn.disabled = true;
+
+  const box = document.getElementById("chatMessages");
+  const thinkingEl = document.createElement("div");
+  thinkingEl.className = "chat-msg assistant";
+  thinkingEl.style.opacity = "0.7";
+  thinkingEl.textContent = "Thinking...";
+  box.appendChild(thinkingEl);
+  box.scrollTop = box.scrollHeight;
+
+  try {
+    const res = await fetch("/api/tutor/chat", {
+      method: "POST",
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        lab_slug: activeLab.slug,
+        message: text,
+        state: statePayload,
+      }),
+    });
+    const data = await res.json();
+    thinkingEl.remove();
+
+    if (!res.ok) {
+      appendChatMessage("assistant", `AI Tutor error (${res.status}): ${data.detail || "Please try again."}`);
+      return;
+    }
+
+    appendChatMessage("assistant", data.reply || "No reply returned from tutor.");
+
+    if (badge) {
+      if (data.mode === "groq") badge.textContent = "● GROQ AI";
+      else if (data.mode === "gemini") badge.textContent = "● GEMINI AI";
+      else badge.textContent = "● LOCAL GUIDE";
+    }
+  } catch {
+    thinkingEl.remove();
+    appendChatMessage("assistant", "Couldn't reach the tutor endpoint. Is the FastAPI server running?");
+  } finally {
+    if (sendBtn) sendBtn.disabled = false;
+  }
+}
+
 function reviewCodeWithAI() {
   if (!activeLab) return;
   const panel = document.getElementById("tutorPanel");
-  if (panel.classList.contains("hidden")) {
-    document.getElementById("toggleTutorBtn").click();
+  const grid = document.getElementById("workbenchGrid");
+  if (panel && panel.classList.contains("hidden")) {
+    panel.classList.remove("hidden");
+    grid?.classList.remove("tutor-collapsed");
+    document.getElementById("toggleTutorBtn")?.classList.add("active");
   }
   const code = document.getElementById("codeEditor").value.trim();
+  if (!code) {
+    appendChatMessage("assistant", "Write or load some code in the editor first, then click 'Review with AI'.");
+    return;
+  }
   const label = LANG_LABELS[activeCodeLang] || activeCodeCfg?.label || "Code";
-  const prompt = `Please review my ${label} code for "${activeLab.title}", explain its output step-by-step, and suggest any fixes or improvements:\n\n${code}`;
-  document.getElementById("chatInput").value = prompt;
-  document.getElementById("chatForm").dispatchEvent(new Event("submit"));
+  const expName = activeExp ? `${activeLab.title} — ${activeExp.title}` : activeLab.title;
+  const prompt = `Please review my ${label} code for "${expName}", explain its output step-by-step, and suggest any fixes or improvements:\n\n${code}`;
+  sendTutorMessage(prompt);
 }
 
 async function loadExperiment(exp) {
@@ -725,13 +792,31 @@ async function loadExperiment(exp) {
     saved = await window.simuAuth.getSavedProgress(activeLab.slug, exp.id);
   }
 
-  if (saved) {
-    if (saved.current_step >= 1) currentStep = saved.current_step;
-    if (saved.saved_code && activeCodeCfg && !userEditedCode) {
-      document.getElementById("codeEditor").value = saved.saved_code;
-      if (activeCodeLang === "html") {
-        renderHtmlPreview(saved.saved_code);
-      }
+  if (saved && saved.current_step >= 1) {
+    currentStep = saved.current_step;
+  }
+
+  // Load experiment-specific starter code (or saved student code for this experiment)
+  if (activeCodeCfg) {
+    const editor = document.getElementById("codeEditor");
+    const outBox = document.getElementById("codeOutput");
+    const sqlWrap = document.getElementById("sqlTableWrap");
+    const expKey = exp.id || activeLab.slug;
+    const targetLang = activeCodeCfg.language;
+    updateCodeLangUi(targetLang);
+    if (sqlWrap) sqlWrap.classList.add("hidden");
+
+    if (saved && saved.saved_code && !userEditedByExp[expKey]) {
+      editor.value = saved.saved_code;
+      outBox.classList.remove("error");
+      outBox.textContent = `Restored your saved ${activeCodeCfg.label} code for "${exp.title}".`;
+    } else if (!userEditedByExp[expKey]) {
+      editor.value = getExperimentStarterCode(activeLab, exp, targetLang);
+      outBox.classList.remove("error");
+      outBox.textContent = `Ready! Starter ${activeCodeCfg.label} code loaded for "${exp.title}". Edit freely or click "+ Blank".`;
+    }
+    if (activeCodeLang === "html") {
+      renderHtmlPreview(editor.value);
     }
   }
 
@@ -882,41 +967,11 @@ async function loadChatHistory(labSlug) {
 document.getElementById("chatForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = document.getElementById("chatInput");
-  const sendBtn = document.getElementById("chatSendBtn");
-  const badge = document.getElementById("tutorModeBadge");
   const message = input.value.trim();
-  if (!message || !activeLab || !lastUniversalState) return;
-
-  appendChatMessage("user", message);
+  if (!message || !activeLab) return;
   input.value = "";
-  sendBtn.disabled = true;
-
-  try {
-    const res = await fetch("/api/tutor/chat", {
-      method: "POST",
-      headers: getAuthHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({
-        lab_slug: activeLab.slug,
-        message,
-        state: lastUniversalState,
-      }),
-    });
-    const data = await res.json();
-    appendChatMessage("assistant", data.reply);
-
-    if (data.mode === "groq") {
-      badge.textContent = "● GROQ AI";
-    } else if (data.mode === "gemini") {
-      badge.textContent = "● GEMINI AI";
-    } else {
-      badge.textContent = "● LOCAL GUIDE";
-    }
-  } catch {
-    appendChatMessage("assistant", "Couldn't reach the tutor endpoint. Is the FastAPI server running?");
-  } finally {
-    sendBtn.disabled = false;
-    input.focus();
-  }
+  await sendTutorMessage(message);
+  input.focus();
 });
 
 document.getElementById("hintBtn").addEventListener("click", () => {
