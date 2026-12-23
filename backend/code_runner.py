@@ -89,11 +89,12 @@ def run_sql_code(code: str) -> dict:
         conn.close()
 
 
-def run_python_code(code: str) -> dict:
-    """Runs student Python code in an isolated subprocess with a short timeout."""
+def run_python_code(code: str, stdin: str = "") -> dict:
+    """Runs student Python code in an isolated subprocess with optional stdin and timeout."""
     try:
         proc = subprocess.run(
             [sys.executable, "-I", "-c", code],
+            input=stdin or "",
             capture_output=True,
             text=True,
             timeout=TIMEOUT_SEC,
@@ -107,7 +108,7 @@ def run_python_code(code: str) -> dict:
     except subprocess.TimeoutExpired:
         return {
             "stdout": "",
-            "stderr": f"Execution timed out after {TIMEOUT_SEC}s (check for infinite loops).",
+            "stderr": f"Execution timed out after {TIMEOUT_SEC}s (check for infinite loops or missing stdin input).",
             "exit_code": 124,
             "table": None,
         }
@@ -115,15 +116,15 @@ def run_python_code(code: str) -> dict:
         return {"stdout": "", "stderr": str(e), "exit_code": 1, "table": None}
 
 
-def run_c_code(code: str) -> dict:
-    """Compiles and runs C if gcc is installed locally; otherwise guides user to AI Trace."""
+def run_c_code(code: str, stdin: str = "") -> dict:
+    """Compiles and runs C if gcc is installed locally with optional stdin."""
     gcc = shutil.which("gcc")
     if not gcc:
         return {
             "stdout": "",
             "stderr": (
                 "Local C compiler (gcc) is not installed on this PC.\n"
-                "Click 'Review Code with AI' to trace outputs and spot errors for free, "
+                "Click 'Review with AI' to trace outputs and spot errors for free, "
                 "or install MinGW-w64 / TDM-GCC to run C natively."
             ),
             "exit_code": 127,
@@ -132,18 +133,18 @@ def run_c_code(code: str) -> dict:
     try:
         with tempfile.TemporaryDirectory() as tmp:
             src = os.path.join(tmp, "main.c")
-            exe = os.path.join(tmp, "main.exe")
+            exe = os.path.join(tmp, "main.exe" if os.name == "nt" else "main")
             with open(src, "w", encoding="utf-8") as f:
                 f.write(code)
             comp = subprocess.run([gcc, src, "-o", exe], capture_output=True, text=True, timeout=COMPILE_TIMEOUT_SEC)
             if comp.returncode != 0:
                 return {"stdout": "", "stderr": comp.stderr[:MAX_OUTPUT], "exit_code": comp.returncode, "table": None}
-            run = subprocess.run([exe], capture_output=True, text=True, timeout=TIMEOUT_SEC)
+            run = subprocess.run([exe], input=stdin or "", capture_output=True, text=True, timeout=TIMEOUT_SEC)
             return {"stdout": run.stdout[:MAX_OUTPUT], "stderr": run.stderr[:MAX_OUTPUT], "exit_code": run.returncode, "table": None}
     except subprocess.TimeoutExpired:
         return {
             "stdout": "",
-            "stderr": "C compilation or execution timed out (check for infinite loops or retry).",
+            "stderr": "C compilation or execution timed out (check for infinite loops or missing stdin input).",
             "exit_code": 124,
             "table": None,
         }
@@ -151,8 +152,8 @@ def run_c_code(code: str) -> dict:
         return {"stdout": "", "stderr": str(e)[:MAX_OUTPUT], "exit_code": 1, "table": None}
 
 
-def run_java_code(code: str) -> dict:
-    """Compiles and runs Java if javac is installed locally; otherwise guides user to AI Trace."""
+def run_java_code(code: str, stdin: str = "") -> dict:
+    """Compiles and runs Java if javac is installed locally with optional stdin."""
     javac = shutil.which("javac")
     java = shutil.which("java")
     if not javac or not java:
@@ -160,7 +161,7 @@ def run_java_code(code: str) -> dict:
             "stdout": "",
             "stderr": (
                 "Local Java compiler (javac / JDK) is not installed on this PC (only JRE was found).\n"
-                "Click 'Review Code with AI' to trace outputs and check syntax for free, "
+                "Click 'Review with AI' to trace outputs and check syntax for free, "
                 "or install OpenJDK to compile Java locally."
             ),
             "exit_code": 127,
@@ -174,12 +175,12 @@ def run_java_code(code: str) -> dict:
             comp = subprocess.run([javac, src], capture_output=True, text=True, timeout=COMPILE_TIMEOUT_SEC)
             if comp.returncode != 0:
                 return {"stdout": "", "stderr": comp.stderr[:MAX_OUTPUT], "exit_code": comp.returncode, "table": None}
-            run = subprocess.run([java, "-cp", tmp, "Main"], capture_output=True, text=True, timeout=TIMEOUT_SEC)
+            run = subprocess.run([java, "-cp", tmp, "Main"], input=stdin or "", capture_output=True, text=True, timeout=TIMEOUT_SEC)
             return {"stdout": run.stdout[:MAX_OUTPUT], "stderr": run.stderr[:MAX_OUTPUT], "exit_code": run.returncode, "table": None}
     except subprocess.TimeoutExpired:
         return {
             "stdout": "",
-            "stderr": "Java compilation or execution timed out (check for infinite loops or retry).",
+            "stderr": "Java compilation or execution timed out (check for infinite loops or missing stdin input).",
             "exit_code": 124,
             "table": None,
         }
@@ -187,16 +188,16 @@ def run_java_code(code: str) -> dict:
         return {"stdout": "", "stderr": str(e)[:MAX_OUTPUT], "exit_code": 1, "table": None}
 
 
-def execute_code(language: str, code: str) -> dict:
+def execute_code(language: str, code: str, stdin: str = "") -> dict:
     lang = (language or "python").lower().strip()
     if lang == "python":
-        res = run_python_code(code)
+        res = run_python_code(code, stdin)
     elif lang == "sql":
         res = run_sql_code(code)
     elif lang == "c":
-        res = run_c_code(code)
+        res = run_c_code(code, stdin)
     elif lang == "java":
-        res = run_java_code(code)
+        res = run_java_code(code, stdin)
     elif lang == "html":
         res = {"stdout": "Rendered live in preview frame.", "stderr": "", "exit_code": 0, "table": None}
     else:

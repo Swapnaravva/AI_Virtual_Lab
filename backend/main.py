@@ -273,7 +273,7 @@ def run_simulation(req: schemas.SimulationRequest, db: Session = Depends(get_db)
 
 @app.post("/api/code/run", response_model=schemas.CodeRunResponse)
 def run_student_code(req: schemas.CodeRunRequest):
-    return execute_code(req.language, req.code)
+    return execute_code(req.language, req.code, req.stdin)
 
 
 # =====================================================================

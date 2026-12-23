@@ -362,7 +362,7 @@
 
     // KPIs
     document.getElementById("kpiCompleted").textContent = st.completed_experiments;
-    document.getElementById("kpiCompletedSub").textContent = `of ${st.total_experiments} total`;
+    document.getElementById("kpiCompletedSub").textContent = `across your labs`;
     document.getElementById("kpiInProgress").textContent = st.in_progress_experiments;
     document.getElementById("kpiPct").textContent = `${st.completion_pct}%`;
     document.getElementById("kpiPctBar").style.width = `${Math.min(100, st.completion_pct)}%`;

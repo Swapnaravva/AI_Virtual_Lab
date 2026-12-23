@@ -1,24 +1,123 @@
 let allLabs = [];
-let activeYear = 1;
+let activeYear = "ALL";
 let activeSem = "ALL";
-let activeBranch = "ALL";
+let activeBranch = null;
 let searchQuery = "";
 let activePage = "home";
 let activeLab = null;
 let activeExp = null;
 let activeCodeCfg = null;
+let activeCodeLang = "python";
+let userEditedCode = false;
 let currentInputs = {};
 let currentStep = 1;
 let lastPlotData = null;
 let lastUniversalState = null;
 let pendingExpId = null;
 
+const BLANK_TEMPLATES = {
+  python: `# Write your custom Python 3 code here\n`,
+  c: `#include <stdio.h>\n\nint main() {\n    // Write your custom C code here\n    \n    return 0;\n}\n`,
+  java: `public class Main {\n    public static void main(String[] args) {\n        // Write your custom Java code here\n        \n    }\n}\n`,
+  sql: `-- Pre-loaded tables: students(roll_no, name, branch, year, cgpa)\n--                    employees(emp_id, emp_name, dept, salary)\n\n`,
+  html: `<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: system-ui, sans-serif; color: #f8fafc; background: #0f172a; padding: 20px; }\n  </style>\n</head>\n<body>\n  <h2>My Custom Web Sandbox</h2>\n  <script>\n    console.log("Hello from custom JS!");\n  <\/script>\n</body>\n</html>\n`,
+};
+
+const LANG_LABELS = {
+  python: "Python 3",
+  c: "C (gcc)",
+  java: "Java (JDK)",
+  sql: "SQL (SQLite)",
+  html: "HTML / CSS / JS",
+};
+
+const BRANCH_META = {
+  CSE: { html: "CSE <em>Engineering</em> Labs", sub: "Programming, algorithms, DBMS, OS, networks, AI/ML & full-stack labs" },
+  ECE: { html: "ECE <em>Engineering</em> Labs", sub: "Circuits, EDC, communications, signal processing, IC, VLSI & microprocessors" },
+  EEE: { html: "EEE <em>Engineering</em> Labs", sub: "Electrical circuits, machines, power electronics, measurements, control & IoT" },
+};
+
 const YEAR_META = {
+  ALL: { html: "All Years <em>Engineering</em> Labs", sub: "Click any lab card to launch the CAD Workbench" },
   1: { html: "1st Year <em>Engineering</em> Labs", sub: "Common foundations · Click any lab card to launch the CAD Workbench" },
   2: { html: "2nd Year <em>Core</em> Labs", sub: "Branch core foundations · Live coding & real-time circuit/system simulations" },
   3: { html: "3rd Year <em>Applied &amp; AI/ML</em> Labs", sub: "Systems, networks, security & machine learning experiments" },
   4: { html: "4th Year <em>Specialization</em> Labs", sub: "Advanced electives & full-stack / prompt engineering labs" },
 };
+
+function labMatchesBranch(lab, branch) {
+  if (!branch) return true;
+  const br = (lab.branches || ["ALL"]).map((b) => String(b).toUpperCase());
+  if (br.includes("ALL") || br.includes(branch)) return true;
+  if (branch === "CSE") {
+    return br.some((b) => b.includes("CSE") || b.includes("AI&ML") || b.includes("AIML") || b === "CSD" || b === "IT");
+  }
+  return false;
+}
+
+function updateLabsHeader() {
+  const titleEl = document.getElementById("hubSectionTitle");
+  const subEl = document.getElementById("hubSectionSub");
+  if (!titleEl || !subEl) return;
+
+  if (searchQuery) {
+    titleEl.innerHTML = `Search <em>Results</em>`;
+    subEl.textContent = `Showing labs matching "${searchQuery}"${activeBranch ? ` in ${activeBranch}` : " across CSE, ECE & EEE"}`;
+    return;
+  }
+
+  if (!activeBranch) {
+    titleEl.innerHTML = "Select Your <em>Branch</em>";
+    subEl.textContent = "Choose CSE, ECE, or EEE to view your engineering labs";
+    return;
+  }
+
+  const bMeta = BRANCH_META[activeBranch] || { html: `${activeBranch} <em>Labs</em>`, sub: "Click any lab card to launch the CAD Workbench" };
+  const yMeta = YEAR_META[activeYear] || YEAR_META.ALL;
+  titleEl.innerHTML = activeYear === "ALL" ? bMeta.html : `${activeBranch} · ${yMeta.html}`;
+  subEl.textContent = activeYear === "ALL" ? bMeta.sub : yMeta.sub;
+}
+
+function showBranchSelector() {
+  activeBranch = null;
+  activeYear = "ALL";
+  activeSem = "ALL";
+  searchQuery = "";
+  const searchEl = document.getElementById("hubSearch");
+  if (searchEl) searchEl.value = "";
+
+  document.getElementById("branchSelectorGrid")?.classList.remove("hidden");
+  document.getElementById("hubToolbar")?.classList.add("hidden");
+  document.getElementById("labCardsGrid")?.classList.add("hidden");
+
+  document.querySelectorAll("#branchChips .chip").forEach((b) => b.classList.remove("active"));
+  document.querySelectorAll("#yearTabs .year-card").forEach((b) => {
+    b.classList.toggle("active", b.dataset.year === "ALL");
+  });
+
+  updateLabsHeader();
+}
+
+function selectBranch(branch) {
+  activeBranch = branch;
+  activeYear = "ALL";
+  activeSem = "ALL";
+
+  document.getElementById("branchSelectorGrid")?.classList.add("hidden");
+  document.getElementById("hubToolbar")?.classList.remove("hidden");
+  document.getElementById("labCardsGrid")?.classList.remove("hidden");
+
+  document.querySelectorAll("#branchChips .chip").forEach((b) => {
+    b.classList.toggle("active", b.dataset.branch === branch);
+  });
+  document.querySelectorAll("#yearTabs .year-card").forEach((b) => {
+    b.classList.toggle("active", b.dataset.year === "ALL");
+  });
+
+  updateLabsHeader();
+  renderSemChips();
+  renderHubCards();
+}
 
 function navigateTo(page) {
   activePage = page;
@@ -40,6 +139,10 @@ function navigateTo(page) {
   document.querySelectorAll(".nav-link").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.nav === page);
   });
+
+  if (page === "labs" && !activeBranch && !searchQuery) {
+    showBranchSelector();
+  }
 
   if (page === "dashboard" && window.simuAuth) {
     window.simuAuth.renderDashboard();
@@ -86,15 +189,32 @@ function saveCurrentProgress(overrideStatus = null, immediate = false) {
   );
 }
 
+function updateCodeLangUi(lang) {
+  activeCodeLang = lang || "python";
+  const select = document.getElementById("codeLangSelect");
+  if (select && select.value !== activeCodeLang) select.value = activeCodeLang;
+
+  const stdinWrap = document.getElementById("stdinWrap");
+  const htmlWrap = document.getElementById("htmlPreviewWrap");
+  const sqlWrap = document.getElementById("sqlTableWrap");
+
+  if (stdinWrap) {
+    const needsStdin = activeCodeLang === "python" || activeCodeLang === "c" || activeCodeLang === "java";
+    stdinWrap.classList.toggle("hidden", !needsStdin);
+  }
+  if (htmlWrap && activeCodeLang !== "html") htmlWrap.classList.add("hidden");
+  if (sqlWrap && activeCodeLang !== "sql") sqlWrap.classList.add("hidden");
+}
+
 function getLabTheme(lab, codeCfg) {
   const t = `${lab.title} ${lab.discipline} ${lab.slug}`.toLowerCase();
-  if (/(chem|phys|titrat|optic|lens|material)/.test(t)) return { key: "chem", icon: "assets/chem.png", label: "Science" };
-  if (/(dbms|sql|database|data warehouse|big data|analytics)/.test(t)) return { key: "dbms", icon: "assets/dbms.png", label: "Data / SQL" };
-  if (/(ai|ml|machine|deep|neural|crypto|security|stat|r programming|prompt|nlp)/.test(t)) return { key: "aiml", icon: "assets/aiml.png", label: "AI / Analytics" };
-  if (/(network|comm|signal|antenna|rf|analog comm|digital comm|image processing)/.test(t)) return { key: "comms", icon: "assets/comms.png", label: "Comms / DSP" };
-  if (/(circuit|electric|electronic|edc|vlsi|micro|workshop|power|machine|control|logic|switching|ic|linear)/.test(t)) return { key: "circuits", icon: "assets/circuits.png", label: "Hardware" };
-  if (codeCfg) return { key: "code", icon: "assets/code.png", label: codeCfg.label };
-  return { key: "code", icon: "assets/code.png", label: "Computing" };
+  if (/(chem|phys|titrat|optic|lens|material)/.test(t)) return { key: "chem", icon: "/static/assets/chem.png", label: "Science" };
+  if (/(dbms|sql|database|data warehouse|big data|analytics)/.test(t)) return { key: "dbms", icon: "/static/assets/dbms.png", label: "Data / SQL" };
+  if (/(ai|ml|machine|deep|neural|crypto|security|stat|r programming|prompt|nlp)/.test(t)) return { key: "aiml", icon: "/static/assets/aiml.png", label: "AI / Analytics" };
+  if (/(network|comm|signal|antenna|rf|analog comm|digital comm|image processing)/.test(t)) return { key: "comms", icon: "/static/assets/comms.png", label: "Comms / DSP" };
+  if (/(circuit|electric|electronic|edc|vlsi|micro|workshop|power|machine|control|logic|switching|ic|linear)/.test(t)) return { key: "circuits", icon: "/static/assets/circuits.png", label: "Hardware" };
+  if (codeCfg) return { key: "code", icon: "/static/assets/code.png", label: codeCfg.label };
+  return { key: "code", icon: "/static/assets/code.png", label: "Computing" };
 }
 
 async function initWorkbench() {
@@ -102,12 +222,8 @@ async function initWorkbench() {
     await window.simuAuth.init();
   }
 
-  const res = await fetch(apiUrl("/api/labs"));
+  const res = await fetch("/api/labs");
   allLabs = await res.json();
-
-  const totalExps = allLabs.reduce((acc, l) => acc + (l.experiments || []).length, 0);
-  document.getElementById("statLabs").textContent = `${allLabs.length} Labs`;
-  document.getElementById("statExps").textContent = `${totalExps} Experiments`;
 
   // Portal SPA navigation
   document.querySelectorAll("[data-nav]").forEach((btn) => {
@@ -120,45 +236,57 @@ async function initWorkbench() {
     const q = document.getElementById("heroSearchInput").value.trim().toLowerCase();
     searchQuery = q;
     document.getElementById("hubSearch").value = q;
-    renderHubCards();
+    if (q) {
+      document.getElementById("branchSelectorGrid")?.classList.add("hidden");
+      document.getElementById("hubToolbar")?.classList.remove("hidden");
+      document.getElementById("labCardsGrid")?.classList.remove("hidden");
+      updateLabsHeader();
+      renderSemChips();
+      renderHubCards();
+    } else {
+      showBranchSelector();
+    }
     navigateTo("labs");
   });
 
-  // Hero quick-jump domain pills
-  document.querySelectorAll("[data-jump-query]").forEach((btn) => {
+  // Branch selector big cards (CSE / ECE / EEE)
+  document.querySelectorAll("[data-select-branch]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const q = btn.dataset.jumpQuery.toLowerCase();
-      searchQuery = q;
-      document.getElementById("hubSearch").value = q;
-      document.getElementById("heroSearchInput").value = q;
-      renderHubCards();
-      navigateTo("labs");
+      selectBranch(btn.dataset.selectBranch);
     });
   });
 
-  // Year tabs
-  document.querySelectorAll(".year-card").forEach((btn) => {
+  // Back to 3-branch selector grid
+  document.getElementById("backToBranchesBtn")?.addEventListener("click", () => {
+    showBranchSelector();
+  });
+
+  // Year tabs (All Years or 1–4)
+  document.querySelectorAll("#yearTabs .year-card").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".year-card").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll("#yearTabs .year-card").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      activeYear = parseInt(btn.dataset.year, 10);
+      const rawYear = btn.dataset.year;
+      activeYear = rawYear === "ALL" ? "ALL" : parseInt(rawYear, 10);
       activeSem = "ALL";
       searchQuery = "";
       document.getElementById("hubSearch").value = "";
-      const meta = YEAR_META[activeYear] || YEAR_META[1];
-      document.getElementById("hubSectionTitle").innerHTML = meta.html;
-      document.getElementById("hubSectionSub").textContent = meta.sub;
+      updateLabsHeader();
       renderSemChips();
       renderHubCards();
     });
   });
 
-  // Branch chips
+  // Branch chips (CSE / ECE / EEE)
   document.querySelectorAll("#branchChips .chip").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll("#branchChips .chip").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      activeBranch = btn.dataset.branch;
+      const br = btn.dataset.branch;
+      activeBranch = br;
+      document.querySelectorAll("#branchChips .chip").forEach((b) => {
+        b.classList.toggle("active", b.dataset.branch === br);
+      });
+      updateLabsHeader();
+      renderSemChips();
       renderHubCards();
     });
   });
@@ -167,7 +295,18 @@ async function initWorkbench() {
   const searchInput = document.getElementById("hubSearch");
   searchInput.addEventListener("input", (e) => {
     searchQuery = e.target.value.trim().toLowerCase();
-    renderHubCards();
+    if (searchQuery) {
+      document.getElementById("branchSelectorGrid")?.classList.add("hidden");
+      document.getElementById("hubToolbar")?.classList.remove("hidden");
+      document.getElementById("labCardsGrid")?.classList.remove("hidden");
+      updateLabsHeader();
+      renderHubCards();
+    } else if (!activeBranch) {
+      showBranchSelector();
+    } else {
+      updateLabsHeader();
+      renderHubCards();
+    }
   });
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -203,8 +342,42 @@ async function initWorkbench() {
   document.getElementById("showCodeBtn").addEventListener("click", () => setCenterView("code"));
   document.getElementById("showSimBtn").addEventListener("click", () => setCenterView("sim"));
 
-  // Auto-save code editor changes (debounced)
+  // Language switcher inside Code Lab (run ANY language freely!)
+  const langSelect = document.getElementById("codeLangSelect");
+  if (langSelect) {
+    langSelect.addEventListener("change", (e) => {
+      const nextLang = e.target.value;
+      updateCodeLangUi(nextLang);
+      const editor = document.getElementById("codeEditor");
+      const outBox = document.getElementById("codeOutput");
+      if (!editor.value.trim() || !userEditedCode) {
+        editor.value =
+          activeCodeCfg && activeCodeCfg.language === nextLang
+            ? activeCodeCfg.starter
+            : (BLANK_TEMPLATES[nextLang] || "");
+      }
+      outBox.classList.remove("error");
+      outBox.textContent = `Switched to ${LANG_LABELS[nextLang] || nextLang}. Write your custom code and click "Run Code".`;
+      if (nextLang === "html") renderHtmlPreview(editor.value);
+    });
+  }
+
+  // Track custom edits & auto-save code editor changes (debounced)
   document.getElementById("codeEditor").addEventListener("input", () => {
+    userEditedCode = true;
+    saveCurrentProgress(null, false);
+  });
+
+  // + Blank custom code button
+  document.getElementById("blankCodeBtn")?.addEventListener("click", () => {
+    const editor = document.getElementById("codeEditor");
+    editor.value = BLANK_TEMPLATES[activeCodeLang] || "";
+    userEditedCode = true;
+    editor.focus();
+    const outBox = document.getElementById("codeOutput");
+    outBox.classList.remove("error");
+    outBox.textContent = `Blank ${LANG_LABELS[activeCodeLang] || activeCodeLang} editor ready. Type your own code and click "Run Code".`;
+    document.getElementById("sqlTableWrap").classList.add("hidden");
     saveCurrentProgress(null, false);
   });
 
@@ -212,8 +385,10 @@ async function initWorkbench() {
   document.getElementById("runCodeBtn").addEventListener("click", runCode);
   document.getElementById("resetCodeBtn").addEventListener("click", () => {
     if (activeCodeCfg) {
+      updateCodeLangUi(activeCodeCfg.language);
       document.getElementById("codeEditor").value = activeCodeCfg.starter;
-      document.getElementById("codeOutput").textContent = 'Reset to starter code. Click "Run Code".';
+      userEditedCode = false;
+      document.getElementById("codeOutput").textContent = 'Starter template loaded. Edit freely and click "Run Code".';
       document.getElementById("codeOutput").classList.remove("error");
       document.getElementById("sqlTableWrap").classList.add("hidden");
       if (activeCodeCfg.language === "html") {
@@ -230,13 +405,18 @@ async function initWorkbench() {
     }
   });
 
-  renderSemChips();
-  renderHubCards();
+  showBranchSelector();
 }
 
 function renderSemChips() {
   const wrap = document.getElementById("semChips");
-  const sems = [...new Set(allLabs.filter((l) => l.year === activeYear).map((l) => l.semester))];
+  if (!wrap) return;
+  const scoped = allLabs.filter((l) => {
+    if (activeBranch && !labMatchesBranch(l, activeBranch)) return false;
+    if (activeYear !== "ALL" && l.year !== activeYear) return false;
+    return true;
+  });
+  const sems = [...new Set(scoped.map((l) => l.semester))];
   wrap.innerHTML = "";
   ["ALL", ...sems].forEach((s) => {
     const btn = document.createElement("button");
@@ -255,15 +435,19 @@ function renderSemChips() {
 
 function renderHubCards() {
   const grid = document.getElementById("labCardsGrid");
+  if (!grid) return;
+
+  if (!activeBranch && !searchQuery) {
+    showBranchSelector();
+    return;
+  }
+
   const matching = allLabs.filter((lab) => {
     if (!searchQuery) {
-      if (lab.year !== activeYear) return false;
+      if (activeYear !== "ALL" && lab.year !== activeYear) return false;
       if (activeSem !== "ALL" && lab.semester !== activeSem) return false;
     }
-    if (activeBranch !== "ALL") {
-      const br = lab.branches || ["ALL"];
-      if (!br.includes("ALL") && !br.includes(activeBranch)) return false;
-    }
+    if (activeBranch && !labMatchesBranch(lab, activeBranch)) return false;
     if (searchQuery) {
       const expText = (lab.experiments || []).map((e) => e.title).join(" ").toLowerCase();
       return (
@@ -277,7 +461,7 @@ function renderHubCards() {
 
   grid.innerHTML = "";
   if (matching.length === 0) {
-    grid.innerHTML = `<p style="color:#94a3b8;grid-column:1/-1;text-align:center;padding:34px;">No labs match this filter. Try switching to "All" branches or clearing your search.</p>`;
+    grid.innerHTML = `<p style="color:#94a3b8;grid-column:1/-1;text-align:center;padding:34px;">No labs match this filter. Try switching to "All Years" or clearing your search.</p>`;
     return;
   }
 
@@ -335,7 +519,7 @@ function setCenterView(mode) {
   const codeBtn = document.getElementById("showCodeBtn");
   const simBtn = document.getElementById("showSimBtn");
 
-  if (mode === "code" && activeCodeCfg) {
+  if (mode === "code") {
     codeView.classList.remove("hidden");
     simView.classList.add("hidden");
     codeBtn.classList.add("active");
@@ -354,6 +538,7 @@ function setCenterView(mode) {
 function loadLab(lab) {
   activeLab = lab;
   activeCodeCfg = getCodingLabConfig(lab.slug);
+  userEditedCode = false;
 
   const meta = document.getElementById("labMeta");
   const modeClass = lab.lab_mode === "Hybrid Sim" ? "hybrid" : (lab.lab_mode === "AI Practice" ? "ai" : "");
@@ -381,10 +566,11 @@ function loadLab(lab) {
   const expList = document.getElementById("expList");
   expList.innerHTML = "";
   exps.forEach((exp, idx) => {
+    const numLabel = String(idx + 1).padStart(2, "0");
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `exp-item ${idx === initialIdx ? "active" : ""}`;
-    btn.innerHTML = `<span class="exp-idx">0${idx + 1}</span><span>${exp.title}</span>`;
+    btn.innerHTML = `<span class="exp-idx">${numLabel}</span><span>${exp.title}</span>`;
     btn.addEventListener("click", () => {
       expList.querySelectorAll(".exp-item").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
@@ -396,15 +582,17 @@ function loadLab(lab) {
   const toggleBar = document.getElementById("modeToggleBar");
   const sqlWrap = document.getElementById("sqlTableWrap");
   const htmlWrap = document.getElementById("htmlPreviewWrap");
+  const stdinEl = document.getElementById("stdinInput");
   sqlWrap.classList.add("hidden");
   if (htmlWrap) htmlWrap.classList.add("hidden");
+  if (stdinEl) stdinEl.value = "";
 
   if (activeCodeCfg) {
     toggleBar.classList.remove("hidden");
-    document.getElementById("codeLangBadge").textContent = activeCodeCfg.label;
+    updateCodeLangUi(activeCodeCfg.language);
     document.getElementById("codeEditor").value = activeCodeCfg.starter;
     const outBox = document.getElementById("codeOutput");
-    outBox.textContent = `Ready! Write ${activeCodeCfg.label} code above and click "Run Code".`;
+    outBox.textContent = `Ready! Edit this ${activeCodeCfg.label} code, click "+ Blank" to write from scratch, or switch languages above.`;
     outBox.classList.remove("error");
     if (activeCodeCfg.language === "html") {
       renderHtmlPreview(activeCodeCfg.starter);
@@ -462,16 +650,17 @@ window.addEventListener("message", (ev) => {
 });
 
 async function runCode() {
-  if (!activeCodeCfg) return;
   const code = document.getElementById("codeEditor").value;
+  const stdin = document.getElementById("stdinInput")?.value || "";
   const outBox = document.getElementById("codeOutput");
   const sqlWrap = document.getElementById("sqlTableWrap");
   const runBtn = document.getElementById("runCodeBtn");
+  const lang = activeCodeLang || activeCodeCfg?.language || "python";
 
   sqlWrap.classList.add("hidden");
   outBox.classList.remove("error");
 
-  if (activeCodeCfg.language === "html") {
+  if (lang === "html") {
     renderHtmlPreview(code);
     saveCurrentProgress(null, true);
     return;
@@ -480,10 +669,10 @@ async function runCode() {
   runBtn.disabled = true;
   outBox.textContent = "Running...";
   try {
-    const res = await fetch(apiUrl("/api/code/run"), {
+    const res = await fetch("/api/code/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ language: activeCodeCfg.language, code }),
+      body: JSON.stringify({ language: lang, code, stdin }),
     });
     const data = await res.json();
 
@@ -512,13 +701,14 @@ async function runCode() {
 }
 
 function reviewCodeWithAI() {
-  if (!activeCodeCfg || !activeLab) return;
+  if (!activeLab) return;
   const panel = document.getElementById("tutorPanel");
   if (panel.classList.contains("hidden")) {
     document.getElementById("toggleTutorBtn").click();
   }
   const code = document.getElementById("codeEditor").value.trim();
-  const prompt = `Please review my ${activeCodeCfg.label} code for "${activeLab.title}", explain its output step-by-step, and suggest any fixes or improvements:\n\n${code}`;
+  const label = LANG_LABELS[activeCodeLang] || activeCodeCfg?.label || "Code";
+  const prompt = `Please review my ${label} code for "${activeLab.title}", explain its output step-by-step, and suggest any fixes or improvements:\n\n${code}`;
   document.getElementById("chatInput").value = prompt;
   document.getElementById("chatForm").dispatchEvent(new Event("submit"));
 }
@@ -537,9 +727,9 @@ async function loadExperiment(exp) {
 
   if (saved) {
     if (saved.current_step >= 1) currentStep = saved.current_step;
-    if (saved.saved_code && activeCodeCfg) {
+    if (saved.saved_code && activeCodeCfg && !userEditedCode) {
       document.getElementById("codeEditor").value = saved.saved_code;
-      if (activeCodeCfg.language === "html") {
+      if (activeCodeLang === "html") {
         renderHtmlPreview(saved.saved_code);
       }
     }
@@ -603,7 +793,7 @@ function renderStep() {
 }
 
 async function runSimulation(shouldSave = true) {
-  const response = await fetch(apiUrl("/api/simulate"), {
+  const response = await fetch("/api/simulate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -672,7 +862,7 @@ async function loadChatHistory(labSlug) {
   const box = document.getElementById("chatMessages");
   box.innerHTML = "";
   try {
-    const res = await fetch(apiUrl(`/api/tutor/history/${labSlug}`), {
+    const res = await fetch(`/api/tutor/history/${labSlug}`, {
       headers: getAuthHeaders(),
     });
     const history = await res.json();
@@ -702,7 +892,7 @@ document.getElementById("chatForm").addEventListener("submit", async (e) => {
   sendBtn.disabled = true;
 
   try {
-    const res = await fetch(apiUrl("/api/tutor/chat"), {
+    const res = await fetch("/api/tutor/chat", {
       method: "POST",
       headers: getAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({

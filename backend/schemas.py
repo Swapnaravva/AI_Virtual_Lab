@@ -26,6 +26,7 @@ class SimulationRequest(BaseModel):
 class CodeRunRequest(BaseModel):
     language: str
     code: str
+    stdin: str = ""
 
 
 class CodeRunResponse(BaseModel):
@@ -85,7 +86,7 @@ class ProgressSaveRequest(BaseModel):
     lab_slug: str
     experiment_id: str
     current_step: int = 1
-    total_steps: int = 3
+    total_steps: int = 10
     status: Optional[str] = None  # "in_progress" or "completed"
     saved_inputs: Dict[str, Any] = {}
     saved_code: Optional[str] = None

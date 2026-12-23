@@ -158,6 +158,135 @@ def _ensure_schema():
     models.Base.metadata.create_all(bind=engine)
 
 
+# Discipline-specific extra experiments so every lab has 10 meaningful, unique experiments
+_EXTRA_EXP_POOLS = {
+    "Chemistry": [
+        ("Acid-Base Equivalence Curve Analysis", "titration", "Locate the steep pH jump around the equivalence point and compare endpoint sharpness."),
+        ("Weak vs Strong Titrant Sensitivity", "titration", "Observe how molarity ratios shift the neutral point volume."),
+        ("Buffer Region Stability Check", "titration", "Test small base additions before equivalence to verify minimal pH change."),
+        ("Analytical Precision & Gaussian Spread", "normal_stats", "Compute mean, standard deviation, and outlier z-scores for repeated titrations."),
+        ("Calibration Error Distribution", "normal_stats", "Inspect systematic vs random spread in volumetric glassware readings."),
+        ("Reagent Concentration Scaling", "hybrid", "Compare reaction rate and throughput across molarity and volume scales."),
+        ("Thermal Conductivity / Diode Sensor Check", "diode", "Model a thermistor/diode temperature probe used in calorimetry setups."),
+        ("Spectrophotometer Signal Sampling", "sampling", "Verify adequate sampling rate when digitizing absorbance curves."),
+    ],
+    "Physics": [
+        ("Focal Length vs Magnification Sweep", "thin_lens", "Measure image distance and magnification across object positions beyond and inside 2F."),
+        ("Virtual Image Formation (d₀ < f)", "thin_lens", "Move the object inside the focal length to produce an upright virtual image."),
+        ("Optical Bench Error Distribution", "normal_stats", "Analyze repeated focal-length measurement spread using normal statistics."),
+        ("Wave Superposition & Beat Frequency", "sampling", "Compare signal and sampling frequencies to observe constructive/destructive beats."),
+        ("Nyquist Aliasing Demonstration", "sampling", "Sample below 2·fₘ to trigger aliasing distortion and inspect reconstructed waves."),
+        ("RC Low-Pass Cutoff Frequency", "active_filter", "Determine the -3 dB corner frequency f꜀ = 1 / (2πRC)."),
+        ("Series RLC Resonance Peak", "rlc", "Match inductive and capacitive reactances so phase angle approaches 0°."),
+        ("Semiconductor Diode Turn-On Curve", "diode", "Plot forward I–V exponential behavior and observe temperature drift."),
+    ],
+    "Electrical": [
+        ("Series RLC Impedance & Phase Angle", "rlc", "Vary R, L, and C to track capacitive vs inductive reactance dominance."),
+        ("Resonant Frequency Quality Factor", "rlc", "Measure sharpness of resonance as resistance R decreases."),
+        ("DC Motor Back-EMF & Speed Control", "dc_motor", "Adjust supply voltage and field flux to analyze speed-torque response."),
+        ("Armature Resistance Power Loss", "dc_motor", "Evaluate I²Rₐ copper losses and motor efficiency under heavy current."),
+        ("PWM Duty-Cycle Timing (IC 555)", "timer_555", "Tune R₁, R₂, and C to adjust switching frequency and duty cycle."),
+        ("Op-Amp Signal Conditioning Gain", "opamp", "Compute closed-loop voltage gain and detect supply-rail clipping."),
+        ("Active Filter Harmonic Attenuation", "active_filter", "Test filter roll-off against higher-order harmonic frequencies."),
+        ("Power Diode Thermal Conduction", "diode", "Inspect forward voltage drop and thermal runaway thresholds."),
+        ("Protective Relay Logic Interlocks", "logic_gates", "Verify AND/OR/XOR trip conditions for binary fault inputs."),
+        ("Meter Error & Uncertainty Analysis", "normal_stats", "Quantify calibration spread across repeated instrument readings."),
+    ],
+    "ECE": [
+        ("AM Modulation Index & Over-Modulation", "am_mod", "Vary message amplitude Aₘ relative to carrier A꜀ and spot envelope distortion."),
+        ("FM Deviation & Carson's Bandwidth", "fm_mod", "Calculate modulation index β = Δf / fₘ and total transmission bandwidth."),
+        ("Nyquist Sampling & Aliasing Check", "sampling", "Confirm distortion-free reconstruction when fₛ ≥ 2·fₘ."),
+        ("IC 555 Astable Clock Generator", "timer_555", "Design square-wave clock frequency and duty cycle with R₁, R₂, C."),
+        ("Op-Amp Inverting/Non-Inverting Gain", "opamp", "Test closed-loop gain linearity and output clipping rails."),
+        ("First-Order Active Low-Pass Filter", "active_filter", "Sweep test frequency past f꜀ to verify -3 dB attenuation."),
+        ("PN Junction Diode Characteristics", "diode", "Examine Shockley exponential current and ideality factor effects."),
+        ("CMOS Universal Logic Truth Table", "logic_gates", "Verify NAND, NOR, and XOR gate responses for all binary input pairs."),
+        ("RF Impedance Matching (RLC)", "rlc", "Tune resonant frequency for maximum power transfer."),
+        ("Noise Floor & Histogram Analysis", "normal_stats", "Measure signal variance and outlier z-scores in noisy channels."),
+    ],
+    "Data Analytics": [
+        ("Gradient Descent Learning-Rate Sweep", "gradient_descent", "Compare slow, optimal, and oscillating α values on a quadratic loss surface."),
+        ("Over-Stepping & Loss Divergence", "gradient_descent", "Trigger oscillation at high learning rates and restore smooth convergence."),
+        ("K-Means Elbow Method Evaluation", "kmeans_elbow", "Plot WCSS across cluster counts K to identify the optimal elbow point."),
+        ("High-Spread Cluster Sensitivity", "kmeans_elbow", "Increase dataset spread and observe how cluster inertia responds."),
+        ("Gaussian Distribution & Z-Score Probe", "normal_stats", "Compute z-score and probability density as mean μ and σ shift."),
+        ("Outlier & Skewness Detection", "normal_stats", "Test extreme probe values beyond ±2σ to flag statistical anomalies."),
+        ("Pipeline Batch Scaling & Latency", "hybrid", "Balance dataset workload against compute capacity to stay under SLA."),
+        ("Algorithm Time Complexity Scaling", "complexity", "Compare O(log n), O(n), O(n log n), and O(n²) growth across input sizes."),
+        ("Feature Hash / Bitwise Logic Ops", "logic_gates", "Verify binary masking rules used in feature encoding."),
+        ("Streaming Data Rate Limiting", "leaky_bucket", "Smooth bursty ingestion streams to avoid buffer overflow drops."),
+    ],
+    "AI": [
+        ("Structured Output Formatting Test", "hybrid", "Compare free-form prompts against explicit JSON/table output constraints."),
+        ("Role & Persona Framing Analysis", "hybrid", "Measure response quality when specifying audience level and domain role."),
+        ("Iterative Prompt Refinement Loop", "gradient_descent", "Simulate converging toward higher output accuracy over refinement passes."),
+        ("Temperature & Consistency Spread", "normal_stats", "Track variation across repeated generations using mean and std dev."),
+        ("Context Window Load vs Latency", "hybrid", "Balance prompt token workload against model throughput scale."),
+        ("Hallucination Guardrail Verification", "normal_stats", "Probe outlier claims beyond normal confidence bounds."),
+        ("Few-Shot Example Count Scaling", "complexity", "Compare token cost growth as example count n increases."),
+        ("Prompt Injection & Rate Limiting", "leaky_bucket", "Model request throttling and burst safety on an AI API endpoint."),
+    ],
+    "IoT": [
+        ("MQTT Broker Throughput Scaling", "hybrid", "Balance sensor publish rate against gateway compute capacity."),
+        ("Edge Gateway Traffic Shaping", "leaky_bucket", "Buffer bursty telemetry spikes and prevent dropped sensor frames."),
+        ("PWM Actuator Duty-Cycle Control", "timer_555", "Adjust R₁, R₂, and C for precise servo/relay pulse timing."),
+        ("Sensor Threshold Alarm Logic", "logic_gates", "Verify digital alert outputs across binary threshold combinations."),
+        ("Analog Sensor Signal Filtering", "active_filter", "Attenuate high-frequency noise from raw transducer readings."),
+        ("Sampling Rate vs Sensor Bandwidth", "sampling", "Ensure ADC sampling frequency satisfies Nyquist criteria."),
+        ("Telemetry Latency Queue Model", "cpu_scheduling", "Compare FCFS, SJF, and Round-Robin scheduling for edge tasks."),
+        ("Device Anomaly & Z-Score Alerting", "normal_stats", "Flag abnormal sensor readings beyond ±2σ from baseline."),
+    ],
+    "CS": [
+        ("Time Complexity Growth Comparison", "complexity", "Compare binary search, linear search, merge sort, and bubble sort operations as n grows."),
+        ("CPU Scheduling: FCFS vs SJF vs RR", "cpu_scheduling", "Vary process burst times and quantum to minimize average waiting time."),
+        ("Round-Robin Quantum Tuning", "cpu_scheduling", "Compare small vs large time quanta on turnaround and wait latency."),
+        ("Leaky Bucket Congestion Control", "leaky_bucket", "Test incoming burst rates against output drain rate and bucket size."),
+        ("CRC Error Detection Probability", "crc", "Adjust payload bits, polynomial width, and bit-error rate to track overhead."),
+        ("Dijkstra Shortest-Path Routing", "dijkstra", "Modify link weights to trigger route switches between A→B→C and A→D→C."),
+        ("Symmetric & Asymmetric Cipher Check", "rsa_caesar", "Encrypt and decrypt plaintext values with Caesar shift and RSA keys."),
+        ("Diffie-Hellman Session Key Exchange", "diffie_hellman", "Verify Alice and Bob derive identical shared secrets over a public channel."),
+        ("Bitwise Logic & Masking Operations", "logic_gates", "Test AND, OR, XOR, and NAND outputs for binary control flags."),
+        ("System Load & SLA Latency Scaling", "hybrid", "Balance concurrent workload against server scale factor to prevent timeouts."),
+        ("Statistical Runtime Profiling", "normal_stats", "Measure average execution latency, variance, and outlier runs."),
+    ],
+}
+
+
+def _expand_labs_to_10(catalog):
+    """Ensures every lab in the catalog has exactly 10 unique, discipline-relevant experiments."""
+    for item in catalog:
+        exps = item["experiments"]
+        if len(exps) >= 10:
+            continue
+        existing_titles = {e["title"].lower() for e in exps}
+        slug = item["slug"]
+        disc = item.get("discipline", "CS")
+        pool = _EXTRA_EXP_POOLS.get(disc, _EXTRA_EXP_POOLS["CS"]) + _EXTRA_EXP_POOLS["CS"]
+        idx = len(exps) + 1
+        for title, solver, theory in pool:
+            if len(exps) >= 10:
+                break
+            if title.lower() in existing_titles:
+                continue
+            existing_titles.add(title.lower())
+            exp_id = f"{slug}-x{idx}"
+            exps.append(
+                _exp(
+                    exp_id,
+                    title,
+                    solver,
+                    theory,
+                    steps=[
+                        _step(1, f"Observe the default readings for '{title}'.", "Check the telemetry cards and live scope waveform before adjusting parameters."),
+                        _step(2, f"Vary one parameter slider at a time and note how outputs respond.", "Watch for any amber anomaly banner or peak shift on the graph."),
+                        _step(3, "Ask Simu-Bot to explain the key trade-off or formula behind your current readings.", "Use the AI Tutor panel on the right for a step-by-step walkthrough."),
+                    ],
+                )
+            )
+            idx += 1
+
+
+
 def seed_database():
     _ensure_schema()
     db = SessionLocal()
@@ -709,9 +838,12 @@ def seed_database():
         },
     ]
 
-    # Always refresh if schema changed or experiment counts don't match
+    # Expand every lab to at least 10 realistic experiments (preserving the original 3 IDs)
+    _expand_labs_to_10(catalog)
+
+    # Always refresh if schema changed or experiment counts don't match (>= 10 per lab)
     existing = db.query(models.Lab).all()
-    if len(existing) == len(catalog) and all(len(l.experiments or []) >= 3 for l in existing):
+    if len(existing) == len(catalog) and all(len(l.experiments or []) >= 10 for l in existing):
         db.close()
         return
 

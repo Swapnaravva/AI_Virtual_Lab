@@ -49,10 +49,6 @@
       </nav>
 
       <div class="nav-right">
-        <div class="hub-stats">
-          <span id="statLabs" class="stat-pill emerald">48 Labs</span>
-          <span id="statExps" class="stat-pill amber">144 Experiments</span>
-        </div>
         <div id="authNavArea" class="auth-nav-area">
           <button type="button" id="openAuthBtn" class="btn-auth-nav">Sign In</button>
         </div>
@@ -91,21 +87,6 @@
           />
           <button type="submit" class="btn-neo-primary">Launch →</button>
         </form>
-
-        <!-- Quick Domain Jump Pills -->
-        <div class="hero-quick-row">
-          <button type="button" class="quick-pill" data-jump-query="chemistry">Chemistry &amp; Physics</button>
-          <button type="button" class="quick-pill" data-jump-query="circuit">Circuits &amp; Hardware</button>
-          <button type="button" class="quick-pill" data-jump-query="dbms">DBMS &amp; SQL</button>
-          <button type="button" class="quick-pill" data-jump-query="python">Python &amp; DSA</button>
-          <button type="button" class="quick-pill" data-jump-query="network">Networks &amp; Comms</button>
-          <button type="button" class="quick-pill" data-jump-query="machine learning">AI &amp; ML</button>
-        </div>
-
-        <div class="hero-cta-row">
-          <button type="button" class="btn-neo-primary lg" data-nav="labs">Explore All Labs →</button>
-          <button type="button" class="btn-neo-ghost lg" data-nav="dashboard">Student Dashboard</button>
-        </div>
       </div>
 
       <!-- Compact 3-Card Feature Strip -->
@@ -113,7 +94,7 @@
         <article class="feature-card">
           <div class="feature-num">01</div>
           <h3>Deterministic <em>Solvers</em></h3>
-          <p>Real-time mathematical and circuit models run locally with live sliders, waveforms, and anomaly alerts across 144 experiments.</p>
+          <p>Real-time mathematical and circuit models run locally with live sliders, waveforms, and anomaly alerts across every engineering lab.</p>
         </article>
         <article class="feature-card">
           <div class="feature-num">02</div>
@@ -128,13 +109,13 @@
       </div>
     </section>
 
-    <!-- PAGE 2: LABS (Isometric Tactile 3D Catalog Hub) -->
+    <!-- PAGE 2: LABS (Organized by Branch: CSE / ECE / EEE) -->
     <section id="page-labs" class="portal-page hidden">
       <div class="page-head">
         <div>
           <span class="page-kicker">Interactive Catalog</span>
-          <h2 id="hubSectionTitle" class="page-title">1st Year <em>Engineering</em> Labs</h2>
-          <p id="hubSectionSub" class="page-desc">Common foundations · Click any lab card to launch the CAD Workbench</p>
+          <h2 id="hubSectionTitle" class="page-title">Select Your <em>Branch</em></h2>
+          <p id="hubSectionSub" class="page-desc">Choose CSE, ECE, or EEE to view your engineering labs</p>
         </div>
 
         <div class="search-wrap">
@@ -146,24 +127,48 @@
         </div>
       </div>
 
-      <section class="hub-toolbar">
+      <!-- Step 1: 3 Branch Selector Cards (shown before a branch is chosen) -->
+      <section id="branchSelectorGrid" class="branch-select-grid">
+        <button type="button" class="branch-card-big" data-select-branch="CSE">
+          <span class="branch-code">CSE</span>
+          <h3>Computer Science &amp; Engineering</h3>
+          <p>Programming, Data Structures, Algorithms, DBMS, Networks, OS, AI/ML &amp; Full Stack labs.</p>
+          <span class="branch-cta">Open CSE Labs →</span>
+        </button>
+
+        <button type="button" class="branch-card-big ece" data-select-branch="ECE">
+          <span class="branch-code">ECE</span>
+          <h3>Electronics &amp; Communication</h3>
+          <p>Circuits, EDC, Communications, Signal Processing, IC Applications, VLSI &amp; Microprocessors.</p>
+          <span class="branch-cta">Open ECE Labs →</span>
+        </button>
+
+        <button type="button" class="branch-card-big eee" data-select-branch="EEE">
+          <span class="branch-code">EEE</span>
+          <h3>Electrical &amp; Electronics</h3>
+          <p>Electrical Circuits, Machines, Power Electronics, Measurements, Control &amp; IoT labs.</p>
+          <span class="branch-cta">Open EEE Labs →</span>
+        </button>
+      </section>
+
+      <!-- Step 2: Year/Sem/Branch Toolbar & Lab Grid (shown only after selecting a branch or searching) -->
+      <section id="hubToolbar" class="hub-toolbar hidden">
         <div class="toolbar-left">
+          <button type="button" id="backToBranchesBtn" class="btn-back-branches">← Branches</button>
+          <div class="toolbar-divider"></div>
+
           <div class="year-deck" id="yearTabs">
-            <button type="button" class="year-card active" data-year="1">1st Year</button>
-            <button type="button" class="year-card" data-year="2">2nd Year</button>
-            <button type="button" class="year-card" data-year="3">3rd Year</button>
-            <button type="button" class="year-card" data-year="4">4th Year</button>
+            <button type="button" class="year-card active" data-year="ALL">All Years</button>
+            <button type="button" class="year-card" data-year="1">1st</button>
+            <button type="button" class="year-card" data-year="2">2nd</button>
+            <button type="button" class="year-card" data-year="3">3rd</button>
+            <button type="button" class="year-card" data-year="4">4th</button>
           </div>
 
           <div class="toolbar-divider"></div>
 
           <div id="branchChips" class="chip-row branch-row">
-            <button type="button" class="chip active" data-branch="ALL">All</button>
             <button type="button" class="chip b-cse" data-branch="CSE">CSE</button>
-            <button type="button" class="chip b-aiml" data-branch="CSE (AI&ML)">CSE (AI&amp;ML)</button>
-            <button type="button" class="chip b-aiml" data-branch="AI&ML">AI&amp;ML</button>
-            <button type="button" class="chip b-csd" data-branch="CSD">CSD</button>
-            <button type="button" class="chip b-it" data-branch="IT">IT</button>
             <button type="button" class="chip b-ece" data-branch="ECE">ECE</button>
             <button type="button" class="chip b-eee" data-branch="EEE">EEE</button>
           </div>
@@ -176,7 +181,7 @@
       </section>
 
       <!-- Tactile 3D Isometric Lab Cards Grid -->
-      <section id="labCardsGrid" class="cards-grid"></section>
+      <section id="labCardsGrid" class="cards-grid hidden"></section>
     </section>
 
     <!-- PAGE 3: STUDENT LMS DASHBOARD -->
@@ -210,7 +215,7 @@
           <article class="lms-kpi-card">
             <small>Experiments Completed</small>
             <strong id="kpiCompleted">0</strong>
-            <span id="kpiCompletedSub" class="lms-kpi-sub">of 144 total</span>
+            <span id="kpiCompletedSub" class="lms-kpi-sub">across your labs</span>
           </article>
           <article class="lms-kpi-card">
             <small>In Progress</small>
@@ -353,8 +358,8 @@
           <h3>Mission &amp; Scope</h3>
           <p>Designed to let students practice laboratory concepts from any laptop without costly proprietary simulators or heavy downloads. Covers Science, Hardware, Data/SQL, Coding, Comms/DSP, and AI/ML tracks across 4 years.</p>
           <ul class="clean-list">
-            <li>48 structured labs &amp; workshops</li>
-            <li>144 interactive experiments with step checks</li>
+            <li>Structured engineering labs &amp; workshops</li>
+            <li>Interactive experiments with step checks</li>
             <li>Offline-ready solvers &amp; local database</li>
           </ul>
         </article>
@@ -444,15 +449,27 @@
           <div class="code-toolbar">
             <div class="code-file-tab">
               <span class="file-dot"></span>
-              <span id="codeLangBadge">Python</span>
+              <select id="codeLangSelect" class="code-lang-select" aria-label="Choose programming language">
+                <option value="python">Python 3</option>
+                <option value="c">C (gcc)</option>
+                <option value="java">Java (JDK)</option>
+                <option value="sql">SQL (SQLite)</option>
+                <option value="html">HTML / CSS / JS</option>
+              </select>
             </div>
             <div class="code-actions">
-              <button id="resetCodeBtn" class="btn-cad btn-ghost">↺ Reset</button>
+              <button id="blankCodeBtn" class="btn-cad btn-ghost" title="Clear editor to write your own custom code from scratch">+ Blank</button>
+              <button id="resetCodeBtn" class="btn-cad btn-ghost" title="Reload lab starter template">↺ Starter</button>
               <button id="aiReviewCodeBtn" class="btn-cad btn-secondary">Review with AI</button>
               <button id="runCodeBtn" class="btn-cad btn-primary">▶ Run Code</button>
             </div>
           </div>
-          <textarea id="codeEditor" class="code-editor" spellcheck="false"></textarea>
+          <p class="code-custom-hint">Editable — write &amp; run your own custom code, switch languages above, or click <strong>+ Blank</strong> to start from scratch.</p>
+          <textarea id="codeEditor" class="code-editor" spellcheck="false" placeholder="Write your custom code here and click Run Code..."></textarea>
+          <div id="stdinWrap" class="stdin-wrap">
+            <label for="stdinInput" class="stdin-label">Custom Input (stdin) — for Python <code>input()</code>, C <code>scanf()</code>, Java <code>Scanner</code></label>
+            <textarea id="stdinInput" class="stdin-input" placeholder="Optional: type input values here (one per line)..."></textarea>
+          </div>
           <div id="htmlPreviewWrap" class="html-preview-wrap hidden">
             <div class="cad-head section-gap">
               <h3>Live Preview</h3>
@@ -578,10 +595,6 @@
             <span>Branch</span>
             <select id="regBranch">
               <option value="CSE">CSE</option>
-              <option value="CSE (AI&ML)">CSE (AI&amp;ML)</option>
-              <option value="AI&ML">AI&amp;ML</option>
-              <option value="CSD">CSD</option>
-              <option value="IT">IT</option>
               <option value="ECE">ECE</option>
               <option value="EEE">EEE</option>
             </select>
